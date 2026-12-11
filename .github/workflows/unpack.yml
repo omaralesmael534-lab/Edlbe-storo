@@ -1,0 +1,27 @@
+name: Unpack Store Zip
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "edlbe-store-netlify.zip"
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack edlbe-store-netlify.zip
+        run: |
+          rm -rf edlbe-store
+          unzip -o edlbe-store-netlify.zip
+          cp -rT edlbe-store .
+          rm -rf edlbe-store edlbe-store-netlify.zip
+      - name: Commit unpacked files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Unpack edlbe-store-netlify.zip"
+          git push
+          
