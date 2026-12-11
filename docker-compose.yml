@@ -1,0 +1,78 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: edlbe_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: edlbe
+      POSTGRES_PASSWORD: edlbe_secret_change_me
+      POSTGRES_DB: edlbe_store
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edlbe -d edlbe_store"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: edlbe_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: edlbe_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://edlbe:edlbe_secret_change_me@postgres:5432/edlbe_store?schema=public
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads
+
+  blockchain-watcher:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: edlbe_blockchain_watcher
+    restart: unless-stopped
+    command: ["npm", "run", "worker:blockchain"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://edlbe:edlbe_secret_change_me@postgres:5432/edlbe_store?schema=public
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
